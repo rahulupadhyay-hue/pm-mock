@@ -1,39 +1,39 @@
 import { NextResponse } from 'next/server'
 
-const TYPES = ["Product Design","Prioritization","Metrics","Guesstimate","Strategy","Execution","Leadership"]
-
-interface QuestionResponse {
-  question_type: string
-  question: string
-}
-
 export async function POST() {
-  if (!process.env.OPENAI_API_KEY) {
-    const t = TYPES[Math.floor(Math.random()*TYPES.length)]
-    return NextResponse.json({ question_type: t, question: 'Pick a north star metric for a ride-hailing app and defend it.' })
+  const apiKey = process.env.OPENAI_API_KEY
+  if (!apiKey) {
+    // fallback to a local question if no key yet
+    return NextResponse.json({ 
+      question: 'Pick a north star metric for a ride-hailing app and defend it.',
+      question_type: 'Metrics & Strategy'
+    })
   }
 
-  const prompt = `You are a PM interviewer. Pick ONE type from: ${TYPES.join(", ")}.
-Output JSON with fields "question_type" and "question".
-Ask exactly one question, no preface, no explanations.`
+  const prompt = `You are an interviewer for a Product Manager role.
+Ask ONE interview question only.
+Randomize between product design, prioritization, metrics, guesstimates, strategy, execution, and leadership.
+Output plain text, no preface.`
 
   const r = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
-    headers: { 'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json'
+    },
     body: JSON.stringify({
       model: 'gpt-4o-mini',
       messages: [{ role: 'user', content: prompt }],
-      response_format: { type: 'json_object' },
-      max_tokens: 160
+      temperature: 0.8,
+      max_tokens: 500
     })
   })
 
   const data = await r.json()
-  let obj: QuestionResponse | null
-  try {
-    const parsed = JSON.parse(data?.choices?.[0]?.message?.content || "{}")
-    obj = parsed as QuestionResponse
-  } catch { obj = null }
+  const text = data?.choices?.[0]?.message?.content?.trim() || 'Design an MVP for improving retention in a meditation app.'
 
-  return NextResponse.json(obj || { question_type: 'Product Design', question: 'Design an MVP to improve retention in a meditation app.' })
+  return NextResponse.json({ 
+    question: text,
+    question_type: 'Product Design'
+  })
 }
